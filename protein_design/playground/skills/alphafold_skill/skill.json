@@ -1,0 +1,22 @@
+{
+  "id": "pd_skill_alphafold",
+  "name": "AlphaFold Structure Validator",
+  "description": "Predict and validate protein structures using AlphaFold. Computes pLDDT, RMSD, i_pTM, and PAE quality metrics.",
+  "instruction": "Use this skill to validate designed sequences. Provide FASTA files of designed sequences. Metrics: pLDDT>80 (confident), RMSD<2.0A (accurate), i_pTM>0.5 (binding), PAE<10A (well-defined).",
+  "tool": {
+    "command": "python -m protein_design.playground.skill_executor validate_design",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "fasta_dir": {"type": "string", "description": "Directory containing sequence FASTA files"},
+        "backbone_dir": {"type": "string", "description": "Directory containing reference backbone PDBs"},
+        "model_preset": {"type": "string", "description": "AlphaFold model preset: monomer_ptm or multimer"},
+        "num_recycle": {"type": "integer", "description": "Number of recycling iterations (default 3)"}
+      },
+      "required": ["fasta_dir"]
+    },
+    "input_mode": "stdin_json",
+    "timeout_seconds": 7200,
+    "description": "Validate protein designs using AlphaFold"
+  }
+}

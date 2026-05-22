@@ -1,0 +1,140 @@
+/* ===== Glassmorphism Design System ===== */
+:root {
+  --bg-base: #0a0e1a;
+  --bg-panel: rgba(16, 20, 40, 0.65);
+  --bg-panel-hover: rgba(22, 27, 50, 0.78);
+  --bg-input: rgba(10, 14, 30, 0.55);
+  --border-glass: rgba(255, 255, 255, 0.08);
+  --border-active: rgba(99, 160, 255, 0.45);
+  --text-primary: #e8ecf4;
+  --text-secondary: #8892b0;
+  --text-muted: #556080;
+  --accent: #63a0ff;
+  --accent-glow: rgba(99, 160, 255, 0.25);
+  --accent-green: #4ade80;
+  --accent-red: #f87171;
+  --accent-amber: #fbbf24;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-panel: 0 4px 32px rgba(0, 0, 0, 0.4);
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 20%, rgba(99, 160, 255, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 70% at 80% 50%, rgba(129, 100, 255, 0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 50% 80%, rgba(74, 222, 128, 0.05) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#app { position: relative; z-index: 1; }
+
+/* ===== Glass Panel ===== */
+.glass-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-panel);
+}
+
+.glass-panel:hover { background: var(--bg-panel-hover); }
+
+/* ===== Buttons ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--border-active); box-shadow: 0 0 12px var(--accent-glow); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-primary:hover { background: #7ab4ff; }
+.btn-danger { color: var(--accent-red); border-color: rgba(248, 113, 113, 0.3); }
+.btn-danger:hover { background: rgba(248, 113, 113, 0.1); border-color: var(--accent-red); }
+.btn-sm { padding: 4px 10px; font-size: 0.75rem; }
+
+/* ===== Inputs ===== */
+.glass-input, .glass-textarea, .glass-select {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.glass-input:focus, .glass-textarea:focus, .glass-select:focus {
+  border-color: var(--border-active);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.glass-textarea { resize: vertical; min-height: 80px; font-family: var(--font-mono); font-size: 0.8rem; }
+.glass-select { cursor: pointer; }
+
+/* ===== Labels ===== */
+.glass-label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+/* ===== Badge ===== */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.badge-blue { background: rgba(99, 160, 255, 0.15); color: var(--accent); }
+.badge-green { background: rgba(74, 222, 128, 0.15); color: var(--accent-green); }
+.badge-amber { background: rgba(251, 191, 36, 0.15); color: var(--accent-amber); }
+
+/* ===== Animations ===== */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-fade-up { animation: fadeInUp 0.35s ease-out; }
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 4px var(--accent-glow); }
+  50% { box-shadow: 0 0 16px rgba(99, 160, 255, 0.5); }
+}
+.anim-pulse { animation: pulse-glow 2s ease-in-out infinite; }

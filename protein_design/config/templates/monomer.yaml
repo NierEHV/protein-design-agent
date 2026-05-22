@@ -1,0 +1,59 @@
+# Monomer Design Template
+# ============================
+# Preset configuration for unconditional de novo protein monomer design.
+# Target: generate novel protein folds without a specific binding target.
+#
+# Usage: protein-design run monomer --config config/templates/monomer.yaml
+
+design_type: monomer
+output_dir: ./design_output/monomer
+max_iterations: 2
+
+rfdiffusion:
+  contig: ""                          # Auto-generated from length_range
+  num_designs: 100                    # Fewer designs needed for unconditional generation
+  timesteps: 50
+  diffusion_steps: 50
+  aux_potential: false                # No binding target — no aux potentials
+  binder_mode: false
+  hotspot_residues: []
+  symmetry: null                      # Set to "C3", "D2", etc. for oligomers
+  gpu_device: 0
+  gpu_memory_fraction: 0.85
+
+proteinmpnn:
+  num_sequences_per_backbone: 4       # Fewer sequences needed
+  sampling_temperature: 0.1
+  backbone_noise: 0.02
+  model_name: v_48_020
+  use_ligand_mpnn: false
+  gpu_device: 0
+
+alphafold:
+  model_preset: monomer_ptm
+  num_recycle: 3
+  num_ensemble: 1
+  amber_relax: false
+  gpu_device: 0
+
+screening:
+  min_plddt: 80.0
+  max_rmsd: 2.0
+  min_i_ptm: 0.0                      # Not applicable
+  max_pae: 10.0
+  min_designs_to_pass: 5
+  top_n: 10
+  biophysical:
+    enable_solubility: true
+    enable_aggregation: true
+    enable_stability: true
+    enable_immunogenicity: true
+
+  score_weights:
+    plddt: 0.45                       # Fold confidence
+    rmsd: 0.25                        # Structural accuracy
+    mpnn_score: 0.10
+    pae: 0.05
+    solubility: 0.05
+    aggregation: 0.05
+    stability: 0.05

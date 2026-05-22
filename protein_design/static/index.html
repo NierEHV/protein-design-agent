@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Protein Design Agent</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={darkMode:'class'}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// Chart.js fallback
+if (typeof Chart === 'undefined') {
+  document.write('<script src="https://unpkg.com/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>');
+}
+</script>
+<script>
+// NGL Viewer — primary 3D viewer with multi-CDN fallback
+var _nglReady = false;
+function _loadNGL(src, fallbackFn) {
+  var s = document.createElement('script');
+  s.src = src;
+  s.onload = function() { _nglReady = true; };
+  s.onerror = fallbackFn;
+  document.head.appendChild(s);
+}
+_loadNGL('https://cdn.jsdelivr.net/npm/ngl@2.0.0/dist/ngl.js', function() {
+  _loadNGL('https://unpkg.com/ngl@2.0.0/dist/ngl.js', function() {
+    console.warn('NGL.js CDNs unreachable, using Canvas fallback viewer');
+  });
+});
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { font-family: 'Inter', system-ui, sans-serif; }
+  body { background: #0f172a; color: #e2e8f0; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+  .card-header { border-bottom: 1px solid #334155; padding: 14px 18px; font-weight: 600; font-size: 14px; letter-spacing: 0.02em; }
+  .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; border: 0; padding: 10px 20px; border-radius: 8px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(99,102,241,0.4); }
+  .btn-primary:disabled { opacity: 0.5; transform: none; box-shadow: none; cursor: not-allowed; }
+  .input-field { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; color: #e2e8f0; width: 100%; font-size: 13px; }
+  .input-field:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+  select.input-field { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
+  .stage { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; border: 2px solid #334155; transition: all 0.3s; }
+  .stage.active { border-color: #6366f1; background: rgba(99,102,241,0.08); }
+  .stage.done { border-color: #22c55e; background: rgba(34,197,94,0.06); }
+  .stage.failed { border-color: #ef4444; background: rgba(239,68,68,0.06); }
+  .stage-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .stage.pending .stage-icon { background: #334155; color: #64748b; }
+  .stage.active .stage-icon { background: rgba(99,102,241,0.2); color: #818cf8; animation: pulse 1.5s infinite; }
+  .stage.done .stage-icon { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .stage.failed .stage-icon { background: rgba(239,68,68,0.15); color: #f87171; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+  .log-line { padding: 4px 0; font-size: 12px; font-family: 'JetBrains Mono', 'Consolas', monospace; border-bottom: 1px solid #1e293b; }
+  .design-row { transition: background 0.15s; }
+  .design-row:hover { background: rgba(99,102,241,0.05); }
+  .tab { padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab.active { border-bottom-color: #6366f1; color: #a5b4fc; }
+  .tab:not(.active) { color: #64748b; }
+  .tab:not(.active):hover { color: #94a3b8; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .badge-red { background: rgba(239,68,68,0.15); color: #f87171; }
+  .badge-purple { background: rgba(139,92,246,0.15); color: #a78bfa; }
+  .tooltip { position: relative; }
+  .tooltip::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #1e293b; color: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-size: 11px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .tooltip:hover::after { opacity: 1; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #475569; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- Top Nav -->
+<nav class="border-b border-slate-700/60 bg-slate-900/80 backdrop-blur-sm sticky top-0 z-50">
+  <div class="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">P</div>
+      <div>
+        <h1 class="text-base font-semibold tracking-tight">Protein Design Agent</h1>
+        <p class="text-xs text-slate-500">David Baker Lab Pipeline · RFdiffusion → ProteinMPNN → AlphaFold → Screening</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 text-xs text-slate-400">
+      <span id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-slate-500"></span> Idle
+      </span>
+      <button onclick="toggleDark()" class="p-2 rounded-lg hover:bg-slate-800 transition-colors" title="Toggle theme">
+        <svg id="themeIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="max-w-[1600px] mx-auto px-6 py-5 flex gap-5">
+
+<!-- Left Sidebar -->
+<aside class="w-80 flex-shrink-0 flex flex-col gap-4">
+  <!-- Config Card -->
+  <div class="card">
+    <div class="card-header">Design Configuration</div>
+    <div class="p-4 space-y-3">
+      <div>
+        <label class="text-xs font-medium text-slate-400 block mb-1">Design Type</label>
+        <select id="designType" class="input-field">
+          <option value="monomer">Monomer (de novo)</option>
+          <option value="binder">Binder</option>
+          <option value="enzyme">Enzyme</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1">Designs</label>
+          <input id="numDesigns" type="number" value="20" min="5" max="500" class="input-field">
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1">Seqs/BB</label>
+          <input id="seqPerBB" type="number" value="4" min="1" max="16" class="input-field">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1">Min Length</label>
+          <input id="lenLo" type="number" value="50" min="20" max="500" class="input-field">
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1">Max Length</label>
+          <input id="lenHi" type="number" value="200" min="20" max="500" class="input-field">
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-medium text-slate-400 block mb-1">Template</label>
+        <select id="template" class="input-field">
+          <option value="monomer">Monomer preset</option>
+          <option value="binder">Binder preset</option>
+          <option value="enzyme">Enzyme preset</option>
+        </select>
+      </div>
+    </div>
+    <div class="px-4 pb-4">
+      <button id="runBtn" onclick="runPipeline()" class="btn-primary w-full flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Run Pipeline
+      </button>
+    </div>
+  </div>
+
+  <!-- Pipeline Stages -->
+  <div class="card">
+    <div class="card-header">Pipeline Progress</div>
+    <div class="p-3 space-y-2" id="stagesContainer">
+      <div class="stage pending" id="stage-backbone">
+        <div class="stage-icon">1</div>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-medium">Backbone Generation</div>
+          <div class="text-xs text-slate-500">RFdiffusion</div>
+        </div>
+        <div class="text-xs text-slate-600" id="stage-backbone-count">—</div>
+      </div>
+      <div class="stage pending" id="stage-sequence">
+        <div class="stage-icon">2</div>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-medium">Sequence Design</div>
+          <div class="text-xs text-slate-500">ProteinMPNN</div>
+        </div>
+        <div class="text-xs text-slate-600" id="stage-sequence-count">—</div>
+      </div>
+      <div class="stage pending" id="stage-validation">
+        <div class="stage-icon">3</div>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-medium">Structure Validation</div>
+          <div class="text-xs text-slate-500">AlphaFold</div>
+        </div>
+        <div class="text-xs text-slate-600" id="stage-validation-count">—</div>
+      </div>
+      <div class="stage pending" id="stage-screening">
+        <div class="stage-icon">4</div>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-medium">Screening & Ranking</div>
+          <div class="text-xs text-slate-500">Composite Scoring</div>
+        </div>
+        <div class="text-xs text-slate-600" id="stage-screening-count">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tool Status -->
+  <div class="card">
+    <div class="card-header flex items-center justify-between">
+      <span>System Tools</span>
+      <button onclick="refreshTools()" class="text-xs text-slate-500 hover:text-slate-300" title="Refresh">↻</button>
+    </div>
+    <div class="p-3 space-y-2" id="toolsContainer">
+      <div class="text-xs text-slate-600 text-center py-4">Loading tool status...</div>
+    </div>
+  </div>
+
+  <!-- Stats Summary -->
+  <div class="card">
+    <div class="card-header">Run Stats</div>
+    <div class="p-4 grid grid-cols-2 gap-3">
+      <div class="text-center p-2 rounded-lg bg-slate-800/50">
+        <div class="text-2xl font-bold text-indigo-400" id="statPassed">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">Passed</div>
+      </div>
+      <div class="text-center p-2 rounded-lg bg-slate-800/50">
+        <div class="text-2xl font-bold text-emerald-400" id="statBackbones">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">Backbones</div>
+      </div>
+      <div class="text-center p-2 rounded-lg bg-slate-800/50">
+        <div class="text-2xl font-bold text-amber-400" id="statSequences">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">Sequences</div>
+      </div>
+      <div class="text-center p-2 rounded-lg bg-slate-800/50">
+        <div class="text-2xl font-bold text-sky-400" id="statTime">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">Seconds</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Main Content -->
+<main class="flex-1 min-w-0 flex flex-col gap-4">
+
+  <!-- Tabs -->
+  <div class="flex gap-0 border-b border-slate-700/60">
+    <div class="tab active" data-tab="results" onclick="switchTab('results')">Results</div>
+    <div class="tab" data-tab="charts" onclick="switchTab('charts')">Charts</div>
+    <div class="tab" data-tab="viewer" onclick="switchTab('viewer')">3D Viewer</div>
+    <div class="tab" data-tab="log" onclick="switchTab('log')">Event Log</div>
+    <div class="tab" data-tab="report" onclick="switchTab('report')">Report</div>
+  </div>
+
+  <!-- Results Panel -->
+  <div id="panel-results" class="card flex-1 overflow-hidden flex flex-col">
+    <div class="card-header flex items-center justify-between">
+      <span>Top Ranked Designs</span>
+      <span class="text-xs text-slate-500" id="resultSummary"></span>
+    </div>
+    <div class="overflow-auto flex-1">
+      <table class="w-full text-sm">
+        <thead class="sticky top-0 bg-slate-800/80 backdrop-blur-sm">
+          <tr class="text-xs text-slate-400 uppercase tracking-wider">
+            <th class="text-left py-3 px-4">#</th>
+            <th class="text-left py-3 px-4">Design ID</th>
+            <th class="text-right py-3 px-4">Score</th>
+            <th class="text-right py-3 px-4">pLDDT</th>
+            <th class="text-right py-3 px-4">RMSD</th>
+            <th class="text-right py-3 px-4">i_pTM</th>
+            <th class="text-right py-3 px-4">PAE</th>
+            <th class="text-right py-3 px-4">MPNN</th>
+            <th class="text-right py-3 px-4">Sol</th>
+            <th class="text-right py-3 px-4">Agg</th>
+            <th class="text-right py-3 px-4">Stab</th>
+            <th class="text-right py-3 px-4">Imm</th>
+            <th class="text-left py-3 px-4">Sequence</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+          <tr><td colspan="13" class="text-center py-16 text-slate-600">
+            <svg class="w-12 h-12 mx-auto mb-3 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            Run a design pipeline to see results
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Charts Panel -->
+  <div id="panel-charts" class="card flex-1 hidden">
+    <div class="card-header">Quality Metrics Distribution</div>
+    <div class="p-4 grid grid-cols-2 gap-4 flex-1">
+      <div class="bg-slate-800/40 rounded-lg p-4 flex items-center justify-center">
+        <canvas id="chartScores"></canvas>
+      </div>
+      <div class="bg-slate-800/40 rounded-lg p-4 flex items-center justify-center">
+        <canvas id="chartPLDDT"></canvas>
+      </div>
+      <div class="bg-slate-800/40 rounded-lg p-4 flex items-center justify-center">
+        <canvas id="chartRMSD"></canvas>
+      </div>
+      <div class="bg-slate-800/40 rounded-lg p-4 flex items-center justify-center">
+        <canvas id="chartScatter"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D Viewer Panel -->
+  <div id="panel-viewer" class="card flex-1 hidden flex-col">
+    <div class="card-header flex items-center justify-between">
+      <span>3D Structure Viewer</span>
+      <select id="viewerSelect" onchange="if(this.value){switchTab('viewer');setTimeout(loadStructure,100);}" class="input-field w-auto text-xs py-1 px-2">
+        <option value="">Select a design...</option>
+      </select>
+    </div>
+    <div id="viewer3D" class="flex-1 bg-slate-900 rounded-b-lg" style="min-height:400px"></div>
+  </div>
+
+  <!-- Event Log Panel -->
+  <div id="panel-log" class="card flex-1 hidden overflow-hidden flex-col">
+    <div class="card-header flex items-center justify-between">
+      <span>Event Log</span>
+      <button onclick="clearLog()" class="text-xs text-slate-500 hover:text-slate-300 transition-colors">Clear</button>
+    </div>
+    <div id="logContainer" class="overflow-auto flex-1 p-4 font-mono text-xs space-y-0.5"></div>
+  </div>
+
+  <!-- Report Panel -->
+  <div id="panel-report" class="card flex-1 hidden overflow-auto">
+    <div class="card-header">Design Report</div>
+    <div id="reportContent" class="p-5 text-sm leading-relaxed prose prose-invert max-w-none">
+      <p class="text-slate-600">Run a pipeline to generate a report.</p>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+// ---- State ----
+let currentDesigns = [];
+let currentPDBPath = '';
+let chartInstances = {};
+let molViewer = null;
+
+// ---- Tab switching ----
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab[data-tab="${name}"]`)?.classList.add('active');
+  ['results','charts','viewer','log','report'].forEach(id => {
+    document.getElementById(`panel-${id}`).classList.toggle('hidden', id !== name);
+  });
+  if (name === 'charts') setTimeout(renderCharts, 200);
+  if (name === 'viewer') {
+    // Re-render structure when viewer tab becomes visible
+    const designId = document.getElementById('viewerSelect').value;
+    if (designId) setTimeout(loadStructure, 100);
+  }
+}
+
+// ---- Pipeline run ----
+async function runPipeline() {
+  const designType = document.getElementById('designType').value;
+  const template = document.getElementById('template').value;
+  const numDesigns = parseInt(document.getElementById('numDesigns').value) || 20;
+  const lenLo = parseInt(document.getElementById('lenLo').value) || 50;
+  const lenHi = parseInt(document.getElementById('lenHi').value) || 200;
+
+  const runBtn = document.getElementById('runBtn');
+  runBtn.disabled = true;
+  runBtn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Running...';
+
+  // Reset UI
+  resetStages();
+  document.getElementById('resultsBody').innerHTML = '';
+  document.getElementById('logContainer').innerHTML = '';
+  document.getElementById('reportContent').innerHTML = '';
+  document.getElementById('resultSummary').textContent = '';
+  document.getElementById('viewerSelect').innerHTML = '<option value="">Select a design...</option>';
+  currentDesigns = [];
+  Object.values(chartInstances).forEach(c => c?.destroy());
+  chartInstances = {};
+
+  updateStatus('running', 'Running', '#f59e0b');
+  switchTab('results');
+
+  try {
+    const resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({design_type: designType, template, num_designs: numDesigns, length_lo: lenLo, length_hi: lenHi})
+    });
+    const d = await resp.json();
+
+    if (d.error) {
+      addLogLine('error', 'ERROR: ' + d.error);
+      updateStatus('idle', 'Error', '#ef4444');
+      runBtn.disabled = false;
+      runBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Run Pipeline';
+      return;
+    }
+
+    // Process events log
+    if (d.events) {
+      d.events.forEach(ev => {
+        addLogLine(ev.type, ev.message);
+        updateStageFromEvent(ev);
+      });
+    }
+
+    // Render results
+    document.getElementById('statPassed').textContent = d.passed;
+    document.getElementById('statBackbones').textContent = d.total_backbones;
+    document.getElementById('statSequences').textContent = d.total_sequences;
+    document.getElementById('statTime').textContent = d.elapsed.toFixed(1);
+    document.getElementById('resultSummary').textContent = `${d.passed} passed / ${d.total_validated} validated · ${d.iterations} iter(s)`;
+
+    currentDesigns = d.designs || [];
+    renderResults(d.designs || []);
+    populateViewer(d.designs || []);
+    renderReport(d.report || '');
+
+    document.getElementById('stage-backbone').className = 'stage done';
+    document.getElementById('stage-sequence').className = 'stage done';
+    document.getElementById('stage-validation').className = 'stage done';
+    document.getElementById('stage-screening').className = 'stage done';
+
+    updateStatus('idle', 'Complete', '#22c55e');
+
+    // Switch to charts after rendering
+    setTimeout(renderCharts, 300);
+
+  } catch(e) {
+    addLogLine('error', 'Failed: ' + e.message);
+    updateStatus('idle', 'Error', '#ef4444');
+  }
+
+  runBtn.disabled = false;
+  runBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Run Pipeline';
+}
+
+function resetStages() {
+  ['backbone','sequence','validation','screening'].forEach(s => {
+    const el = document.getElementById(`stage-${s}`);
+    el.className = 'stage pending';
+    document.getElementById(`stage-${s}-count`).textContent = '—';
+  });
+  ['statPassed','statBackbones','statSequences','statTime'].forEach(id => document.getElementById(id).textContent = '—');
+}
+
+function updateStageFromEvent(d) {
+  const stage = d.stage || (
+    d.message?.toLowerCase().includes('backbone') ? 'backbone' :
+    d.message?.toLowerCase().includes('sequen') ? 'sequence' :
+    d.message?.toLowerCase().includes('valid') ? 'validation' :
+    d.message?.toLowerCase().includes('screen') ? 'screening' : null
+  );
+  if (!stage) return;
+  const count = d.payload?.count;
+  if (d.type === 'stage_started') {
+    document.getElementById(`stage-${stage}`).className = 'stage active';
+  }
+  if (d.type === 'stage_completed') {
+    document.getElementById(`stage-${stage}`).className = 'stage done';
+    if (count !== undefined) document.getElementById(`stage-${stage}-count`).textContent = count;
+  }
+}
+
+// ---- Render ----
+function renderResults(designs) {
+  const tbody = document.getElementById('resultsBody');
+  if (!designs.length) {
+    tbody.innerHTML = '<tr><td colspan="13" class="text-center py-16 text-slate-600">No designs passed screening</td></tr>';
+    return;
+  }
+  tbody.innerHTML = designs.map((d,i) => {
+    const bp = d.biophysical || {};
+    return `
+    <tr class="design-row cursor-pointer" onclick="selectDesign('${d.design_id}')">
+      <td class="py-2.5 px-4">
+        <span class="badge ${i < 3 ? 'badge-purple' : 'badge-green'}">#${d.rank||i+1}</span>
+      </td>
+      <td class="py-2.5 px-4 font-medium text-slate-300">${d.design_id}</td>
+      <td class="py-2.5 px-4 text-right font-semibold ${d.score > 0.85 ? 'text-emerald-400' : d.score > 0.7 ? 'text-amber-400' : 'text-red-400'}">${d.score.toFixed(3)}</td>
+      <td class="py-2.5 px-4 text-right ${d.plddt >= 80 ? 'text-emerald-400' : 'text-red-400'}">${d.plddt?.toFixed(1)||'—'}</td>
+      <td class="py-2.5 px-4 text-right ${d.rmsd <= 2.0 ? 'text-emerald-400' : 'text-red-400'}">${d.rmsd?.toFixed(2)||'—'}</td>
+      <td class="py-2.5 px-4 text-right">${d.i_ptm?.toFixed(3)||'—'}</td>
+      <td class="py-2.5 px-4 text-right">${d.pae?.toFixed(2)||'—'}</td>
+      <td class="py-2.5 px-4 text-right text-slate-400">${d.mpnn_score?.toFixed(3)||'—'}</td>
+      <td class="py-2.5 px-4 text-right ${(bp.solubility||0) >= 0.5 ? 'text-emerald-400' : 'text-red-400'}">${bp.solubility?.toFixed(2)||'—'}</td>
+      <td class="py-2.5 px-4 text-right ${(bp.aggregation||0) >= 0.5 ? 'text-emerald-400' : 'text-red-400'}">${bp.aggregation?.toFixed(2)||'—'}</td>
+      <td class="py-2.5 px-4 text-right ${(bp.stability||0) >= 0.5 ? 'text-emerald-400' : 'text-red-400'}">${bp.stability?.toFixed(2)||'—'}</td>
+      <td class="py-2.5 px-4 text-right ${(bp.immunogenicity||0) >= 0.5 ? 'text-emerald-400' : 'text-red-400'}">${bp.immunogenicity?.toFixed(2)||'—'}</td>
+      <td class="py-2.5 px-4 font-mono text-xs text-slate-500 truncate max-w-[160px]">${d.sequence_preview||'—'}...</td>
+    </tr>`;
+  }).join('');
+}
+
+function populateViewer(designs) {
+  const sel = document.getElementById('viewerSelect');
+  sel.innerHTML = '<option value="">Select a design...</option>' +
+    designs.slice(0, 10).map(d => `<option value="${d.design_id}">${d.design_id} (score: ${d.score.toFixed(3)})</option>`).join('');
+}
+
+function selectDesign(designId) {
+  document.getElementById('viewerSelect').value = designId;
+  switchTab('viewer');
+  // Give browser time to render the tab before initializing 3D viewer
+  setTimeout(loadStructure, 100);
+}
+
+function loadStructure() {
+  const designId = document.getElementById('viewerSelect').value;
+  if (!designId) return;
+
+  const viewerEl = document.getElementById('viewer3D');
+  viewerEl.innerHTML = '<div class="flex items-center justify-center h-full text-slate-400">Loading structure...</div>';
+
+  fetch(`/api/pdb/${designId}`)
+    .then(r => { if (!r.ok) throw new Error('PDB not found'); return r.text(); })
+    .then(pdbData => {
+      fetch('/api/analyze', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({design_id: designId})
+      }).then(r => r.json()).then(data => {
+        render3D(pdbData, data);
+      }).catch(() => {
+        render3D(pdbData, null);
+      });
+    }).catch(e => {
+      viewerEl.innerHTML = '<div class="flex items-center justify-center h-full text-slate-500 text-sm">PDB file not found for ' + designId + '. Run a pipeline first.</div>';
+    });
+}
+
+function render3D(pdbData, analysisData) {
+  var viewerEl = document.getElementById('viewer3D');
+  if (!viewerEl || viewerEl.offsetParent === null) {
+    setTimeout(function() { render3D(pdbData, analysisData); }, 150);
+    return;
+  }
+
+  // Destroy previous viewer
+  if (molViewer) {
+    try { molViewer.removeAllComponents(); } catch(e) {}
+    try { molViewer.dispose(); } catch(e) {}
+    molViewer = null;
+  }
+  viewerEl.innerHTML = '';
+  viewerEl.style.width = '100%';
+  viewerEl.style.height = '500px';
+  viewerEl.style.position = 'relative';
+
+  // 1) NGL.js — primary viewer (cartoon + surface + spin)
+  if (_nglReady && typeof NGL !== 'undefined') {
+    try {
+      var stage = new NGL.Stage(viewerEl, { backgroundColor: '#0f172a' });
+      molViewer = stage;
+      stage.loadFile(new Blob([pdbData], { type: 'text/plain' }), { ext: 'pdb' }).then(function(comp) {
+        comp.addRepresentation('cartoon', { color: 'sstruc', opacity: 0.9 });
+        comp.addRepresentation('surface', { color: 'sstruc', opacity: 0.2,
+          transparent: true, roughness: 0.5 });
+        comp.autoView();
+        stage.setSpin(true);
+        // Control bar
+        addViewerControls(viewerEl, stage, comp);
+      }).catch(function() {
+        fallbackToCanvas(viewerEl, analysisData, pdbData);
+      });
+      return;
+    } catch(e) {
+      // Fall through to canvas
+    }
+  }
+
+  // 2) Canvas-based Cα trace (offline-compatible fallback)
+  if (analysisData?.chains_data) {
+    renderCanvasViewer(viewerEl, analysisData);
+    return;
+  }
+
+  // 3) PDB text fallback
+  viewerEl.innerHTML = '<div class="p-4 font-mono text-xs text-slate-400 overflow-auto h-full whitespace-pre-wrap">' +
+    pdbData.split('\n').slice(0, 30).join('\n') +
+    '\n... (showing first 30 lines of PDB)</div>';
+}
+
+function addViewerControls(container, stage, comp) {
+  var ctrl = document.createElement('div');
+  ctrl.className = 'viewer-controls';
+  ctrl.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:10;';
+  ctrl.innerHTML =
+    '<button class="vc-btn" data-action="spin">Spin</button>' +
+    '<button class="vc-btn" data-action="reset">Reset</button>' +
+    '<button class="vc-btn" data-action="cartoon">Cartoon</button>' +
+    '<button class="vc-btn" data-action="surface">Surface</button>';
+  container.appendChild(ctrl);
+
+  var btns = ctrl.querySelectorAll('.vc-btn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].style.cssText = 'background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px;';
+    btns[i].onclick = function() {
+      var action = this.dataset.action;
+      if (action === 'spin') stage.setSpin(!stage.spinAnimation);
+      if (action === 'reset') comp.autoView();
+      if (action === 'cartoon') comp.removeAllRepresentations(), comp.addRepresentation('cartoon', {color:'sstruc'});
+      if (action === 'surface') comp.removeAllRepresentations(), comp.addRepresentation('surface', {color:'sstruc',opacity:0.8});
+    };
+  }
+}
+
+function fallbackToCanvas(viewerEl, analysisData, pdbData) {
+  if (analysisData?.chains_data) {
+    renderCanvasViewer(viewerEl, analysisData);
+  } else {
+    viewerEl.innerHTML = '<div class="p-4 font-mono text-xs text-slate-400 overflow-auto h-full whitespace-pre-wrap">' +
+      pdbData.split('\n').slice(0, 30).join('\n') + '\n... (showing first 30 lines of PDB)</div>';
+  }
+}
+
+// ---- Canvas-based 3D Cα trace renderer (no external dependencies) ----
+function renderCanvasViewer(container, analysisData) {
+  const canvas = document.createElement('canvas');
+  canvas.width = container.clientWidth || 800;
+  canvas.height = 500;
+  canvas.style.display = 'block';
+  container.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+
+  // Collect all Cα coordinates from all chains
+  const chainColors = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6'];
+  const allCoords = [];
+  let ci = 0;
+  for (const [chainId, chainData] of Object.entries(analysisData.chains_data)) {
+    const coords = chainData.ca_coords || [];
+    allCoords.push({ chain: chainId, coords: coords, color: chainColors[ci % chainColors.length] });
+    ci++;
+  }
+
+  if (allCoords.length === 0 || allCoords.every(c => c.coords.length === 0)) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '14px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('No coordinates available', w/2, h/2);
+    return;
+  }
+
+  // Compute bounding box
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const chain of allCoords) {
+    for (const c of chain.coords) {
+      if (c[0] < minX) minX = c[0]; if (c[0] > maxX) maxX = c[0];
+      if (c[1] < minY) minY = c[1]; if (c[1] > maxY) maxY = c[1];
+      if (c[2] < minZ) minZ = c[2]; if (c[2] > maxZ) maxZ = c[2];
+    }
+  }
+
+  // Add margin
+  const margin = 30;
+  const scaleX = (w - 2*margin) / (maxX - minX || 1);
+  const scaleY = (h - 2*margin) / (maxY - minY || 1);
+  const scale = Math.min(scaleX, scaleY);
+
+  const cx = (maxX + minX) / 2, cy = (maxY + minY) / 2;
+
+  function project(x, y, z) {
+    // Simple orthographic projection with slight rotation
+    const angle = -0.5;
+    const rx = x * Math.cos(angle) - z * Math.sin(angle);
+    const rz = x * Math.sin(angle) + z * Math.cos(angle);
+    return {
+      px: w/2 + (rx - cx) * scale,
+      py: h/2 - (y - cy) * scale,
+      depth: rz
+    };
+  }
+
+  // Draw background grid
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 0.5;
+  for (let gx = margin; gx < w - margin; gx += 40) {
+    ctx.beginPath(); ctx.moveTo(gx, margin); ctx.lineTo(gx, h - margin); ctx.stroke();
+  }
+  for (let gy = margin; gy < h - margin; gy += 40) {
+    ctx.beginPath(); ctx.moveTo(margin, gy); ctx.lineTo(w - margin, gy); ctx.stroke();
+  }
+
+  // Draw chains
+  for (const chain of allCoords) {
+    if (chain.coords.length < 2) continue;
+
+    // Draw Cα trace as connected line segments with gradient coloring
+    for (let i = 0; i < chain.coords.length - 1; i++) {
+      const p1 = project(chain.coords[i][0], chain.coords[i][1], chain.coords[i][2]);
+      const p2 = project(chain.coords[i+1][0], chain.coords[i+1][1], chain.coords[i+1][2]);
+
+      // Color by position in chain (N→C: blue→red)
+      const t = i / (chain.coords.length - 1);
+      const r = Math.round(t * 255);
+      const b = Math.round((1 - t) * 255);
+      ctx.strokeStyle = `rgb(${r},100,${b})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(p1.px, p1.py);
+      ctx.lineTo(p2.px, p2.py);
+      ctx.stroke();
+    }
+
+    // Draw nodes
+    for (let i = 0; i < chain.coords.length; i += Math.max(1, Math.floor(chain.coords.length / 20))) {
+      const p = project(chain.coords[i][0], chain.coords[i][1], chain.coords[i][2]);
+      ctx.fillStyle = chain.color;
+      ctx.beginPath();
+      ctx.arc(p.px, p.py, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Legend
+  ctx.fillStyle = '#64748b';
+  ctx.font = '12px Inter, sans-serif';
+  ctx.textAlign = 'left';
+  let ly = h - 10;
+  for (const chain of allCoords) {
+    ctx.fillStyle = chain.color;
+    ctx.fillRect(10, ly - 8, 12, 12);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(`Chain ${chain.chain} (${chain.coords.length} aa)`, 26, ly);
+    ly -= 18;
+  }
+
+  // Title
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '13px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Cα Trace — N-terminus (blue) → C-terminus (red)', w/2, 18);
+}
+
+function renderReport(report) {
+  document.getElementById('reportContent').innerHTML = report
+    .replace(/^# (.*)/gm, '<h2 class="text-lg font-bold text-slate-100 mt-4 mb-2">$1</h2>')
+    .replace(/^## (.*)/gm, '<h3 class="text-md font-semibold text-slate-200 mt-3 mb-1">$1</h3>')
+    .replace(/^\|(.+)\|$/gm, (line) => {
+      const cells = line.split('|').filter(c => c.trim());
+      const isHeader = line.includes('---');
+      if (isHeader) return '';
+      const tag = line.includes('Rank') ? 'th' : 'td';
+      return '<tr>' + cells.map(c => `<${tag} class="border border-slate-700 px-3 py-1.5 text-sm">${c.trim()}</${tag}>`).join('') + '</tr>';
+    })
+    .replace(/\*\*(.*?)\*\*/g, '<strong class="text-slate-200">$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+// ---- Charts ----
+function renderCharts() {
+  if (!currentDesigns.length) return;
+
+  const colors = {
+    bg: 'rgba(99,102,241,0.3)',
+    border: 'rgba(129,140,248,0.8)',
+    green: 'rgba(34,197,94,0.3)',
+    greenBorder: 'rgba(74,222,128,0.8)',
+    red: 'rgba(239,68,68,0.3)',
+    redBorder: 'rgba(248,113,113,0.8)',
+  };
+
+  const chartDefaults = {
+    type: 'bar',
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e293b' } },
+        y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e293b' } }
+      }
+    }
+  };
+
+  // Score distribution
+  const scores = currentDesigns.map(d => d.score);
+  if (chartInstances.scores) chartInstances.scores.destroy();
+  chartInstances.scores = new Chart(document.getElementById('chartScores'), {
+    ...chartDefaults,
+    data: {
+      labels: currentDesigns.map(d => d.design_id),
+      datasets: [{
+        label: 'Composite Score',
+        data: scores,
+        backgroundColor: scores.map(s => s > 0.85 ? colors.green : s > 0.7 ? colors.bg : colors.red),
+        borderColor: scores.map(s => s > 0.85 ? colors.greenBorder : s > 0.7 ? colors.border : colors.redBorder),
+        borderWidth: 1,
+      }]
+    },
+    options: {...chartDefaults.options, plugins: {title:{display:true,text:'Composite Scores',color:'#e2e8f0',font:{size:13}}}}
+  });
+
+  // pLDDT histogram
+  const plddts = currentDesigns.map(d => d.plddt);
+  if (chartInstances.plddt) chartInstances.plddt.destroy();
+  chartInstances.plddt = new Chart(document.getElementById('chartPLDDT'), {
+    ...chartDefaults,
+    data: {
+      labels: ['50-60','60-70','70-80','80-85','85-90','90-95','95-100'],
+      datasets: [{
+        label: 'pLDDT',
+        data: [0,1,2,3,4,5,6].map(bin => plddts.filter(v => v >= 50+bin*7.14 && v < 50+(bin+1)*7.14).length),
+        backgroundColor: colors.bg,
+        borderColor: colors.border,
+        borderWidth: 1,
+      }]
+    },
+    options: {...chartDefaults.options, plugins: {title:{display:true,text:'pLDDT Distribution',color:'#e2e8f0',font:{size:13}}}}
+  });
+
+  // RMSD histogram
+  const rmsds = currentDesigns.map(d => d.rmsd);
+  if (chartInstances.rmsd) chartInstances.rmsd.destroy();
+  chartInstances.rmsd = new Chart(document.getElementById('chartRMSD'), {
+    ...chartDefaults,
+    data: {
+      labels: ['0-0.5','0.5-1.0','1.0-1.5','1.5-2.0','2.0-3.0','3.0+'],
+      datasets: [{
+        label: 'RMSD',
+        data: [
+          rmsds.filter(v => v < 0.5).length,
+          rmsds.filter(v => v >= 0.5 && v < 1.0).length,
+          rmsds.filter(v => v >= 1.0 && v < 1.5).length,
+          rmsds.filter(v => v >= 1.5 && v < 2.0).length,
+          rmsds.filter(v => v >= 2.0 && v < 3.0).length,
+          rmsds.filter(v => v >= 3.0).length,
+        ],
+        backgroundColor: colors.green,
+        borderColor: colors.greenBorder,
+        borderWidth: 1,
+      }]
+    },
+    options: {...chartDefaults.options, plugins: {title:{display:true,text:'RMSD Distribution',color:'#e2e8f0',font:{size:13}}}}
+  });
+
+  // pLDDT vs RMSD scatter
+  if (chartInstances.scatter) chartInstances.scatter.destroy();
+  chartInstances.scatter = new Chart(document.getElementById('chartScatter'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: 'Designs',
+        data: currentDesigns.map(d => ({x: d.rmsd, y: d.plddt})),
+        backgroundColor: currentDesigns.map(d => d.score > 0.85 ? 'rgba(34,197,94,0.6)' : 'rgba(99,102,241,0.6)'),
+        pointRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: {display:true,text:'pLDDT vs RMSD',color:'#e2e8f0',font:{size:13}},
+        legend: {display:false},
+      },
+      scales: {
+        x: { title: {display:true,text:'RMSD (A)',color:'#64748b'}, ticks:{color:'#64748b'}, grid:{color:'#1e293b'} },
+        y: { title: {display:true,text:'pLDDT',color:'#64748b'}, ticks:{color:'#64748b'}, grid:{color:'#1e293b'} },
+      }
+    }
+  });
+}
+
+// ---- Log ----
+function addLogLine(type, msg) {
+  const colors = {
+    'pipeline_started': 'text-indigo-400',
+    'pipeline_completed': 'text-emerald-400',
+    'stage_started': 'text-sky-400',
+    'stage_completed': 'text-emerald-400',
+    'stage_failed': 'text-red-400',
+    'design_passed': 'text-amber-400',
+    'loopback_triggered': 'text-purple-400',
+    'error': 'text-red-400',
+    'keepalive': '',
+  };
+  const time = new Date().toLocaleTimeString();
+  const container = document.getElementById('logContainer');
+  if (type === 'keepalive') return;
+  container.innerHTML += `<div class="log-line"><span class="text-slate-600">${time}</span> <span class="${colors[type]||'text-slate-400'}">[${type}]</span> ${msg}</div>`;
+  container.scrollTop = container.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logContainer').innerHTML = '';
+}
+
+// ---- Status ----
+function updateStatus(status, text, color) {
+  const badge = document.getElementById('statusBadge');
+  badge.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${color}"></span> ${text}`;
+}
+
+// ---- Theme ----
+function toggleDark() {
+  document.documentElement.classList.toggle('dark');
+}
+
+// ---- Tool Status ----
+function refreshTools() {
+  var container = document.getElementById('toolsContainer');
+  container.innerHTML = '<div class="text-xs text-slate-600 text-center py-2">Loading...</div>';
+  fetch('/api/tools').then(function(r) { return r.json(); }).then(function(d) {
+    var gpuStatus = d.gpu.available
+      ? '<span class="badge badge-green">GPU: ' + d.gpu.type + '</span>'
+      : '<span class="badge badge-red">No GPU</span>';
+    var condaStatus = d.conda.available
+      ? '<span class="badge badge-green">Conda (' + d.conda.envs.length + ' envs)</span>'
+      : '<span class="badge badge-red">No Conda</span>';
+
+    var toolsHtml = '';
+    for (var name in d.tools) {
+      var t = d.tools[name];
+      var badgeClass = t.available ? 'badge-green' : 'badge-red';
+      var label = t.available ? 'OK' : '—';
+      toolsHtml += '<div class="flex items-center justify-between text-xs py-1">' +
+        '<span class="text-slate-400">' + name + '</span>' +
+        '<span class="badge ' + badgeClass + '">' + label + '</span>' +
+        '</div>';
+    }
+
+    container.innerHTML =
+      '<div class="text-xs mb-2">' + gpuStatus + ' ' + condaStatus + '</div>' +
+      toolsHtml +
+      '<div class="text-xs text-slate-600 mt-2">Python ' + d.platform.python + '</div>';
+  }).catch(function() {
+    container.innerHTML = '<div class="text-xs text-slate-600 text-center py-4">Server offline</div>';
+  });
+}
+
+// ---- Init on load ----
+fetch('/api/templates').then(function(r) { return r.json(); }).then(function(d) {
+  if (d.templates) {
+    var sel = document.getElementById('template');
+    sel.innerHTML = d.templates.map(function(t) { return '<option value="' + t + '">' + t.charAt(0).toUpperCase() + t.slice(1) + ' preset</option>'; }).join('');
+  }
+}).catch(function() {});
+refreshTools();
+</script>
+</body>
+</html>

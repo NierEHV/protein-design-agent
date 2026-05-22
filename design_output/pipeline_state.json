@@ -1,0 +1,25 @@
+{
+  "task": {
+    "design_type": "monomer",
+    "target_pdb": null,
+    "target_chain": null,
+    "hotspot_residues": null,
+    "num_designs": 20,
+    "length_range": [
+      50,
+      20
+    ],
+    "description": "monomer design"
+  },
+  "config_hash": "04dddcd418dd",
+  "current_stage": "",
+  "stage_statuses": {},
+  "artifacts": {},
+  "completed_backbones": 0,
+  "completed_sequences": 0,
+  "completed_validations": 0,
+  "passed_designs": 0,
+  "iteration": 0,
+  "timestamp": "2026-05-07T17:20:52.690013",
+  "metadata": {}
+}

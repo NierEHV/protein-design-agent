@@ -1,0 +1,46 @@
+{
+  "name": "protein_design_enzyme",
+  "stages": {
+    "backbone": {
+      "status": "failed",
+      "depends_on": [],
+      "started_at": 1778145652.6880147,
+      "completed_at": 1778145652.689014,
+      "error_message": "empty range for randrange() (50, 21, -29)"
+    },
+    "sequence": {
+      "status": "pending",
+      "depends_on": [
+        "backbone"
+      ],
+      "started_at": 0.0,
+      "completed_at": 0.0,
+      "error_message": ""
+    },
+    "validation": {
+      "status": "pending",
+      "depends_on": [
+        "sequence"
+      ],
+      "started_at": 0.0,
+      "completed_at": 0.0,
+      "error_message": ""
+    },
+    "screening": {
+      "status": "pending",
+      "depends_on": [
+        "validation"
+      ],
+      "started_at": 0.0,
+      "completed_at": 0.0,
+      "error_message": ""
+    }
+  },
+  "execution_order": [
+    "backbone",
+    "sequence",
+    "validation",
+    "screening"
+  ],
+  "current_iteration": 0
+}

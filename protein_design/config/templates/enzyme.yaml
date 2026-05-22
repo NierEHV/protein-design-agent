@@ -1,0 +1,60 @@
+# Enzyme Design Template
+# ===========================
+# Preset configuration for de novo enzyme active site design.
+# Target: design a protein with a functional catalytic site.
+#
+# Usage: protein-design run enzyme --config config/templates/enzyme.yaml
+
+design_type: enzyme
+output_dir: ./design_output/enzyme
+max_iterations: 3
+
+rfdiffusion:
+  contig: ""                          # Auto-generated from motif/active site
+  num_designs: 300                    # Enzyme design needs more sampling
+  timesteps: 50
+  diffusion_steps: 50
+  aux_potential: true
+  binder_mode: false                  # Not a binder — motif scaffolding mode
+  hotspot_residues: []
+  symmetry: null
+  gpu_device: 0
+  gpu_memory_fraction: 0.85
+
+proteinmpnn:
+  num_sequences_per_backbone: 6
+  sampling_temperature: 0.15          # Slightly more diversity for active sites
+  backbone_noise: 0.02
+  model_name: v_48_020
+  use_ligand_mpnn: true               # Use LigandMPNN for substrate-aware design
+  ligand_smiles: null                 # Provide substrate SMILES
+  gpu_device: 0
+
+alphafold:
+  model_preset: monomer_ptm
+  num_recycle: 3
+  num_ensemble: 1
+  amber_relax: true                   # Relax active site geometry
+  gpu_device: 0
+
+screening:
+  min_plddt: 80.0
+  max_rmsd: 2.0
+  min_i_ptm: 0.0                      # Not applicable for enzyme monomers
+  max_pae: 10.0
+  min_designs_to_pass: 5
+  top_n: 10
+  biophysical:
+    enable_solubility: true
+    enable_aggregation: true
+    enable_stability: true
+    enable_immunogenicity: true
+
+  score_weights:
+    plddt: 0.30                       # Overall fold confidence
+    rmsd: 0.25                        # Structural accuracy
+    mpnn_score: 0.15
+    pae: 0.10
+    solubility: 0.05
+    stability: 0.10
+    immunogenicity: 0.05

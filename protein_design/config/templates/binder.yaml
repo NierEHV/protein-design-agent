@@ -1,0 +1,60 @@
+# Binder Design Template
+# ==========================
+# Preset configuration for de novo protein binder design.
+# Target: design a miniprotein that binds to a specific target protein surface.
+#
+# Usage: protein-design run binder --config config/templates/binder.yaml
+
+design_type: binder
+output_dir: ./design_output/binder
+max_iterations: 3
+
+rfdiffusion:
+  contig: ""                          # Auto-generated from hotspot residues
+  num_designs: 200                    # Generate more backbones for binder screening
+  timesteps: 50
+  diffusion_steps: 50
+  aux_potential: true                 # Use auxiliary potentials to guide binding
+  binder_mode: true
+  hotspot_residues: []                # Populate from target selection
+  symmetry: null
+  gpu_device: 0
+  gpu_memory_fraction: 0.85
+
+proteinmpnn:
+  num_sequences_per_backbone: 8       # More sequences per backbone for binders
+  sampling_temperature: 0.1           # Conservative sampling for interface stability
+  backbone_noise: 0.02
+  model_name: v_48_020
+  use_ligand_mpnn: false
+  gpu_device: 0
+
+alphafold:
+  model_preset: monomer_ptm           # Validate binder folding
+  num_recycle: 3
+  num_ensemble: 1
+  amber_relax: false
+  gpu_device: 0
+
+screening:
+  min_plddt: 80.0
+  max_rmsd: 2.0
+  min_i_ptm: 0.5                      # Critical: interface confidence
+  max_pae: 10.0                       # Critical: interface prediction error
+  min_designs_to_pass: 5
+  top_n: 10
+  biophysical:
+    enable_solubility: true
+    enable_aggregation: true
+    enable_stability: true
+    enable_immunogenicity: true
+
+  score_weights:
+    plddt: 0.25
+    rmsd: 0.15
+    i_ptm: 0.25
+    mpnn_score: 0.10
+    pae: 0.10
+    solubility: 0.05
+    aggregation: 0.05
+    stability: 0.05

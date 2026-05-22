@@ -1,0 +1,23 @@
+{
+  "id": "pd_skill_rfdiffusion",
+  "name": "RFdiffusion Backbone Generator",
+  "description": "Generate protein backbone structures using RFdiffusion, a denoising diffusion model. Supports monomer, binder, enzyme, and symmetric oligomer design modes.",
+  "instruction": "Use this skill to generate protein backbones. Specify the design type (monomer/binder/enzyme), contig string, and number of designs. For binders, provide hotspot residues. For symmetric designs, specify the symmetry group (C2-C6, D2-D6, T, O, I).",
+  "tool": {
+    "command": "python -m protein_design.playground.skill_executor design_binder",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_type": {"type": "string", "description": "Design type: monomer, binder, or enzyme"},
+        "num_designs": {"type": "integer", "description": "Number of backbones to generate"},
+        "length_range": {"type": "string", "description": "Length range, e.g. '50-200'"},
+        "hotspot_residues": {"type": "array", "items": {"type": "string"}, "description": "Hotspot residues for binder design"},
+        "symmetry": {"type": "string", "description": "Symmetry group for oligomer design"}
+      },
+      "required": ["design_type", "num_designs"]
+    },
+    "input_mode": "stdin_json",
+    "timeout_seconds": 7200,
+    "description": "Generate protein backbones using RFdiffusion"
+  }
+}

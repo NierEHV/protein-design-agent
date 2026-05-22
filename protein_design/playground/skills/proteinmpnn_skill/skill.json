@@ -1,0 +1,23 @@
+{
+  "id": "pd_skill_proteinmpnn",
+  "name": "ProteinMPNN Sequence Designer",
+  "description": "Design amino acid sequences for protein backbones using ProteinMPNN/LigandMPNN. Inverse folding: backbone structure → optimal sequence.",
+  "instruction": "Use this skill after generating backbones. Provide the backbone PDB directory. Control diversity with sampling temperature (0.1-0.5). Use LigandMPNN mode for enzyme designs with ligands.",
+  "tool": {
+    "command": "python -m protein_design.playground.skill_executor design_enzyme",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "backbone_dir": {"type": "string", "description": "Directory containing backbone PDB files"},
+        "num_sequences_per_backbone": {"type": "integer", "description": "Number of sequence variants per backbone"},
+        "sampling_temperature": {"type": "number", "description": "Temperature for sequence sampling (0.1-0.5)"},
+        "use_ligand_mpnn": {"type": "boolean", "description": "Use LigandMPNN for ligand-aware design"},
+        "ligand_smiles": {"type": "string", "description": "SMILES string of the ligand"}
+      },
+      "required": ["backbone_dir"]
+    },
+    "input_mode": "stdin_json",
+    "timeout_seconds": 7200,
+    "description": "Design sequences for protein backbones using ProteinMPNN"
+  }
+}

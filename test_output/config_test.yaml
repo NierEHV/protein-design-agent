@@ -1,0 +1,68 @@
+rfdiffusion:
+  contig: ''
+  num_designs: 200
+  timesteps: 50
+  aux_potential: true
+  binder_mode: true
+  hotspot_residues: []
+  symmetry: null
+  scaffold_pdb: null
+  gpu_device: 0
+  gpu_memory_fraction: 0.85
+  rfdiffusion_dir: ''
+  conda_env: ''
+proteinmpnn:
+  num_sequences_per_backbone: 8
+  sampling_temperature: 0.1
+  backbone_noise: 0.02
+  model_name: v_48_020
+  use_ligand_mpnn: false
+  ligand_smiles: null
+  fixed_residues: []
+  tied_residues: []
+  gpu_device: 0
+  proteinmpnn_dir: ''
+  conda_env: ''
+alphafold:
+  model_preset: monomer_ptm
+  num_recycle: 3
+  num_ensemble: 1
+  max_template_date: '2024-01-01'
+  use_gpu_relax: true
+  amber_relax: false
+  alphafold_dir: ''
+  data_dir: ''
+  gpu_device: 0
+  conda_env: ''
+screening:
+  min_plddt: 80.0
+  max_rmsd: 2.0
+  min_i_ptm: 0.5
+  max_pae: 10.0
+  min_designs_to_pass: 5
+  score_weights:
+    plddt: 0.25
+    rmsd: 0.15
+    i_ptm: 0.25
+    mpnn_score: 0.1
+    pae: 0.1
+    solubility: 0.05
+    aggregation: 0.05
+    stability: 0.05
+  top_n: 10
+  biophysical:
+    enable_solubility: true
+    enable_aggregation: true
+    enable_stability: true
+    enable_immunogenicity: true
+    solubility_weight: 0.05
+    aggregation_weight: 0.05
+    stability_weight: 0.05
+    immunogenicity_weight: 0.05
+logging:
+  level: INFO
+  file: ''
+  rich_tracebacks: true
+design_type: binder
+output_dir: ./design_output/binder
+max_iterations: 3

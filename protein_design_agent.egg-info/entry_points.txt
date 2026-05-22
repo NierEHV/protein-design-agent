@@ -1,0 +1,2 @@
+[console_scripts]
+protein-design = protein_design.cli:main

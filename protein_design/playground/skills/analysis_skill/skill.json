@@ -1,0 +1,20 @@
+{
+  "id": "pd_skill_analyze",
+  "name": "Structure Analyzer",
+  "description": "Analyze PDB structures: extract pLDDT from B-factors, compute RMSD and TM-score to reference, identify chains and sequences.",
+  "instruction": "Use this skill to analyze any PDB file. Extracts per-residue pLDDT, chain composition, sequences, and C-alpha coordinates. Optionally compute RMSD/TM-score against a reference.",
+  "tool": {
+    "command": "python -m protein_design.playground.skill_executor analyze_structure",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "pdb_path": {"type": "string", "description": "Path to the PDB file to analyze"},
+        "reference_pdb": {"type": "string", "description": "Optional reference PDB for RMSD/TM-score computation"}
+      },
+      "required": ["pdb_path"]
+    },
+    "input_mode": "stdin_json",
+    "timeout_seconds": 300,
+    "description": "Analyze PDB structures and extract quality metrics"
+  }
+}

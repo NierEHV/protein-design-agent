@@ -1,0 +1,19 @@
+# Conda environment for Protein Design Agent
+# Usage: conda env create -f environment.yaml
+name: protein-design
+channels:
+  - conda-forge
+  - pytorch
+  - nvidia
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pyyaml>=6.0
+  - click>=8.0
+  - numpy>=1.24
+  - biopython>=1.80
+  - openai>=1.0
+  - pip:
+    - rfdiffusion  # or install from: https://github.com/RosettaCommons/RFdiffusion
+    - proteinmpnn  # or install from: https://github.com/dauparas/ProteinMPNN

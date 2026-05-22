@@ -1,0 +1,14 @@
+# Core dependencies
+pyyaml>=6.0
+click>=8.0
+numpy>=1.24
+biopython>=1.80
+
+# LLM integration (optional, for orchestrator task analysis)
+openai>=1.0
+
+# External tools (install separately with GPU support)
+# RFdiffusion:    https://github.com/RosettaCommons/RFdiffusion
+# ProteinMPNN:    https://github.com/dauparas/ProteinMPNN
+# AlphaFold:      https://github.com/google-deepmind/alphafold3
+# ColabDesign:    https://github.com/sokrypton/ColabDesign

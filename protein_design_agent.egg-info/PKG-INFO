@@ -1,0 +1,244 @@
+Metadata-Version: 2.1
+Name: protein-design-agent
+Version: 0.1.0
+Summary: AI-driven computational protein design agent based on David Baker Lab's standardized workflow
+Home-page: https://github.com/example/protein-design-agent
+Author: Protein Design Agent Team
+Classifier: Development Status :: 3 - Alpha
+Classifier: Intended Audience :: Science/Research
+Classifier: Topic :: Scientific/Engineering :: Bio-Informatics
+Classifier: Topic :: Scientific/Engineering :: Artificial Intelligence
+Classifier: Programming Language :: Python :: 3.8
+Classifier: Programming Language :: Python :: 3.9
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Classifier: License :: OSI Approved :: MIT License
+Requires-Python: >=3.8
+Description-Content-Type: text/markdown
+Requires-Dist: pyyaml>=6.0
+Requires-Dist: click>=8.0
+Requires-Dist: numpy>=1.24
+Requires-Dist: biopython>=1.80
+Provides-Extra: web
+Requires-Dist: fastapi>=0.100; extra == "web"
+Requires-Dist: uvicorn>=0.23; extra == "web"
+Provides-Extra: llm
+Requires-Dist: openai>=1.0; extra == "llm"
+Provides-Extra: gpu
+Requires-Dist: torch>=2.0; extra == "gpu"
+Requires-Dist: cupy-cuda11x; extra == "gpu"
+Provides-Extra: all
+Requires-Dist: fastapi>=0.100; extra == "all"
+Requires-Dist: uvicorn>=0.23; extra == "all"
+Requires-Dist: openai>=1.0; extra == "all"
+Requires-Dist: torch>=2.0; extra == "all"
+Requires-Dist: pymol-open-source>=2.5; extra == "all"
+
+# Protein Design Agent
+
+AI-driven computational protein design agent based on **David Baker Lab's** standardized workflow (2024 Nobel Prize in Chemistry).
+
+```
+RFdiffusion → ProteinMPNN → AlphaFold → Screening
+   (造骨架)      (填序列)       (验结构)     (筛选排序)
+```
+
+## Architecture
+
+This agent combines two frameworks:
+
+| Layer | Framework | Role |
+|-------|-----------|------|
+| **Agent Runtime** | [GenericAgent](https://github.com/lsdefine/GenericAgent) | Agent loop, memory system (L0-L3), self-evolution, subagent delegation |
+| **Domain Layer** | Protein Design Core | RFdiffusion/ProteinMPNN/AlphaFold wrappers, pipeline engine, screening |
+
+### Project Structure
+
+```
+protein-design-agent/
+├── core/               # Domain types, config, exceptions, events
+│   ├── types.py        # DesignTask, Backbone, SequenceDesign, ValidationResult
+│   ├── config.py       # 3-layer config (defaults → YAML → env)
+│   ├── exceptions.py   # 10-class exception hierarchy
+│   ├── constants.py    # Enums, default thresholds, score weights
+│   └── events.py       # PipelineEvent system for progress reporting
+├── config/templates/   # YAML presets
+│   ├── binder.yaml     # Binder design template
+│   ├── enzyme.yaml     # Enzyme design template
+│   └── monomer.yaml    # Monomer design template
+├── pipeline/           # DAG pipeline engine
+│   ├── engine.py       # Pipeline, PipelineStage, LoopbackRule
+│   ├── state.py        # Checkpoint save/restore
+│   └── steps.py        # Stage factory functions
+├── tools/              # External tool wrappers
+│   ├── rfdiffusion.py  # RFdiffusion (real + dry-run)
+│   ├── proteinmpnn.py  # ProteinMPNN/LigandMPNN (real + dry-run)
+│   ├── alphafold.py    # AlphaFold2/3 (real + dry-run)
+│   └── analysis.py     # StructureAnalyzer: RMSD, pLDDT, TM-score
+├── agents/             # Pipeline agents
+│   ├── orchestrator.py # LLM-powered task analysis + pipeline coordination
+│   ├── backbone_agent.py    # RFdiffusion specialist
+│   ├── sequence_agent.py    # ProteinMPNN specialist
+│   ├── validation_agent.py  # AlphaFold specialist
+│   └── screening_agent.py   # Filter → Score → Rank
+├── handlers/           # GenericAgent-compatible handlers
+│   └── protein_design_handler.py  # do_design_binder, do_validate_design, etc.
+├── memory/             # GA-style 4-layer memory system
+│   ├── L0_meta_rules.md          # Safety, quality, operational rules
+│   ├── L1_insight_index.md       # Capability index
+│   ├── L2_domain_facts.md        # Protein design domain knowledge
+│   ├── L3_binder_design_sop.md   # Binder design SOP
+│   ├── L3_enzyme_design_sop.md   # Enzyme design SOP
+│   ├── L3_monomer_design_sop.md  # Monomer design SOP
+│   ├── L3_pipeline_validation_sop.md  # Quality control SOP
+│   └── subagent.md               # Subagent delegation protocol
+├── utils/              # PDB and sequence utilities
+├── cli.py              # Click-based CLI (7 commands)
+├── sdk.py              # Python SDK (lazy-module pattern)
+└── setup.py            # Package installation
+```
+
+## Quick Start
+
+### Installation
+
+```bash
+git clone <repo-url> protein-design-agent
+cd protein-design-agent
+pip install -e .
+```
+
+For LLM-powered task analysis (optional):
+```bash
+pip install -e ".[llm]"
+```
+
+### CLI Usage
+
+```bash
+# List templates
+protein-design config templates
+
+# Show binder template
+protein-design config show --template binder
+
+# Scaffold a project
+protein-design scaffold binder --name my_first_binder
+
+# Run a design (dry-run mode — no GPU needed for testing)
+protein-design run monomer --num-designs 10 --dry-run --verbose
+
+# Run real binder design (requires GPU + installed tools)
+protein-design run binder --target spike_rbd.pdb --hotspots "A:319,A:453,A:501"
+
+# Analyze a PDB
+protein-design analyze design_output/best_design.pdb
+
+# Validate a batch of designs
+protein-design validate --design-dir design_output/validation
+```
+
+### Python SDK
+
+```python
+from protein_design import ProteinDesignSDK
+
+sdk = ProteinDesignSDK(workspace="./my_designs")
+
+# Binder design
+result = sdk.design.binder(
+    target_pdb="spike_rbd.pdb",
+    hotspots=["A:12", "A:45", "A:103"],
+    num_designs=200,
+)
+print(result.report)
+for d in result.passed_designs[:5]:
+    print(f"  {d.sequence_design.backbone.design_id}: "
+          f"score={d.total_score:.3f}, pLDDT={d.validation.plddt:.1f}")
+
+# Monomer design (dry run for testing)
+result = sdk.design.monomer(num_designs=10, dry_run=True)
+
+# Structure analysis
+metrics = sdk.analyze.pdb("output/design_001.pdb", reference="backbone.pdb")
+print(f"pLDDT: {metrics['mean_plddt']:.1f}, RMSD: {metrics.get('rmsd', 'N/A')}")
+
+# Check tool availability
+print(sdk.tools.check_all())
+```
+
+### GA-Compatible Agent Server
+
+```bash
+# Start agent server (HTTP API for GenericAgent dispatch)
+protein-design serve --port 8080
+
+# In another terminal:
+curl http://localhost:8080/tools        # List available tools
+curl http://localhost:8080/templates    # List design templates
+curl -X POST http://localhost:8080/dispatch \
+  -H "Content-Type: application/json" \
+  -d '{"tool_name":"design_binder","args":{"target_pdb":"spike.pdb","hotspot_residues":["A:12"]}}'
+```
+
+## Design Pipeline
+
+### Step 1: Backbone Generation (RFdiffusion)
+Uses a denoising diffusion model to generate protein backbone structures from random noise, conditioned on design constraints (target binding, motif scaffolding, symmetry).
+
+### Step 2: Sequence Design (ProteinMPNN / LigandMPNN)
+An inverse-folding graph neural network that takes a backbone structure and predicts the optimal amino acid sequence. LigandMPNN extends this with atom-level ligand awareness.
+
+### Step 3: Structure Validation (AlphaFold2/3)
+Predicts whether designed sequences fold into the intended structure. Extracts key metrics: pLDDT (fold confidence), RMSD (structural accuracy), i_pTM (interface confidence), PAE (prediction error).
+
+### Step 4: Screening & Ranking
+Filters designs by quality thresholds and ranks by composite score:
+- **Binder**: pLDDT(0.30) + RMSD(0.20) + i_pTM(0.30) + MPNN(0.10) + PAE(0.10)
+- **Enzyme**: pLDDT(0.35) + RMSD(0.30) + MPNN(0.20) + PAE(0.15)
+- **Monomer**: pLDDT(0.50) + RMSD(0.30) + MPNN(0.10) + PAE(0.10)
+
+## Quality Standards (Baker Lab)
+
+| Metric | Threshold | Meaning |
+|--------|-----------|---------|
+| pLDDT | > 80 | Fold confidence |
+| RMSD | < 2.0 Å | Structural accuracy |
+| i_pTM | > 0.5 | Interface confidence (binders) |
+| PAE | < 10 Å | Prediction error |
+
+## Memory System (GA L0-L4)
+
+| Level | Content | Default Injection |
+|-------|---------|-------------------|
+| L0 | Meta rules: safety, quality, operations | Always |
+| L1 | Insight index: tool/SOP pointers | Always |
+| L2 | Domain facts: geometry, properties, metrics | On-demand |
+| L3 | Task SOPs: binder/enzyme/monomer workflows | On-demand |
+| L4 | Session archives (raw execution logs) | Never (for evolution only) |
+
+## External Tool Requirements
+
+| Tool | GPU Required | Install |
+|------|-------------|---------|
+| RFdiffusion | Yes (8-24 GB VRAM) | `git clone https://github.com/RosettaCommons/RFdiffusion` |
+| ProteinMPNN | Optional (CPU works) | `git clone https://github.com/dauparas/ProteinMPNN` |
+| LigandMPNN | Optional | `git clone https://github.com/dauparas/LigandMPNN` |
+| AlphaFold2/3 | Yes (16-48 GB VRAM) | `git clone https://github.com/google-deepmind/alphafold3` |
+
+**Dry-run mode** works without any of these tools installed — it generates synthetic data for pipeline testing.
+
+## References
+
+- Watson, J.L., et al. (2023). *De novo design of protein structure and function with RFdiffusion.* Nature, 620, 1089–1100.
+- Dauparas, J., et al. (2022). *Robust deep learning–based protein sequence design using ProteinMPNN.* Science, 378, 49–56.
+- Dauparas, J., et al. (2025). *Atomic context-conditioned protein sequence design using LigandMPNN.* Nature Methods.
+- Jumper, J., et al. (2021). *Highly accurate protein structure prediction with AlphaFold.* Nature, 596, 583–589.
+- Abramson, J., et al. (2024). *Accurate structure prediction of biomolecular interactions with AlphaFold 3.* Nature, 630, 493–500.
+- Bennett, N., et al. (2026). *Atomically accurate de novo design of antibodies with RFdiffusion.* Nature.
+- Kim, D.E., et al. (2026). *Computational design of metallohydrolases.* Nature.
+
+## License
+
+MIT License — see LICENSE file.
